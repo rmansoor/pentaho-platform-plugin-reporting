@@ -118,7 +118,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          .github/ci-mvn.sh -B -ntp -Dcore -P '!all' -Dskip.installnodenpm -Dskip.npm -Dskip.karma \
+          .github/ci-mvn.sh -B -ntp -Dcore -P '!all' -Dskip.installnodenpm -Dskip.npm -Dskip.karma -DfailIfNoTests=false \
             -Dtest='!PageableHTMLTest#testAlreadyWithCacheKey+testCaching+testListener+testListenerFirstPageOff+testPageCount+testPaginate+testPaginatedHTML+testRequestPage+testSchedule,!FastCSVOutputTest#testGenerateNotFast,!FastStreamHtmlOutputTest#testGenerateNotFast,!FastXLSOutputTest#testGenerateNotFast,!FastXLSXOutputTest#testGenerateNotFast' package
 
       - name: Collect the jar and its POM
