@@ -54,6 +54,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
@@ -182,7 +183,12 @@ public class ExecuteReportContentHandlerTest {
     when( reportComponent.execute() )
       .thenThrow( new Exception( "execution should not be called if valiedation failed" ) );
 
-    handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+    try {
+      handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+      fail( "a failed run that sent nothing must fail the request (CWBA-688)" );
+    } catch ( ReportContentGenerator.ReportFailedException expected ) {
+      // the audit lines are still written
+    }
 
     verify( audit, times( 1 ) ).audit(
       eq( sessionId ),
@@ -224,7 +230,12 @@ public class ExecuteReportContentHandlerTest {
 
     when( reportComponent.execute() ).thenReturn( false );
 
-    handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+    try {
+      handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+      fail( "a failed run that sent nothing must fail the request (CWBA-688)" );
+    } catch ( ReportContentGenerator.ReportFailedException expected ) {
+      // the audit lines are still written
+    }
 
     verify( audit, times( 1 ) ).audit(
       eq( sessionId ),
@@ -325,28 +336,36 @@ public class ExecuteReportContentHandlerTest {
   public void setFailedHeadersTest() throws Exception {
     final ExecuteReportContentHandler handler = new ExecuteReportContentHandler( contentGenerator );
 
-    // validated and executed.
+    // validated, but the run fails before anything was sent (CWBA-688)
     when( reportComponent.validate() ).thenReturn( true );
     when( reportComponent.execute() ).thenReturn( false );
 
-    handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+    try {
+      handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+      fail( "a failed run that sent nothing must fail the request, not answer 200 with a message" );
+    } catch ( ReportContentGenerator.ReportFailedException e ) {
+      assertEquals( Messages.getInstance().getString( "ReportPlugin.ReportValidationFailed" ), e.getMessage() );
+    }
 
-    // headers set in any case:
-    verify( response, times( 1 ) )
-      .setHeader( eq( "Content-Disposition" ), eq( "inline; filename*=UTF-8''%3AsomeFile.html" ) );
-    verify( response, times( 1 ) ).setHeader( eq( "Content-Description" ), eq( fileName ) );
-    verify( response, times( 1 ) ).setHeader( eq( "Cache-Control" ), eq( "private, max-age=0, must-revalidate" ) );
-
-    // sepcific for failed attempt:
-    verify( response, times( 1 ) ).setStatus( eq( HttpServletResponse.SC_INTERNAL_SERVER_ERROR ) );
-
-    // this is famous 'Sorry, we really did try'
-    verify( outputStream, times( 1 ) )
-      .write( Messages.getInstance().getString( "ReportPlugin.ReportValidationFailed" ).getBytes() );
-
-    // oh we don't close output stream, but do a flush:
-    verify( outputStream, times( 1 ) ).flush();
+    // the message is not written as if it were the report
+    verify( outputStream, times( 0 ) ).write( any( byte[].class ) );
     verify( outputStream, times( 0 ) ).close();
+  }
+
+  @Test
+  public void notValidatedFailsTheRequest() throws Exception {
+    final ExecuteReportContentHandler handler = new ExecuteReportContentHandler( contentGenerator );
+
+    when( reportComponent.validate() ).thenReturn( false );
+
+    try {
+      handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+      fail( "an invalid report must fail the request" );
+    } catch ( ReportContentGenerator.ReportFailedException expected ) {
+      // fine
+    }
+    verify( reportComponent, times( 0 ) ).execute();
+    verify( outputStream, times( 0 ) ).write( any( byte[].class ) );
   }
 
   /**

@@ -1,0 +1,161 @@
+name: server-jars
+
+# Builds and tests the reporting plugin jar the Pentaho Server ships, classic-core-platform-plugin (CWBA-688; the same
+# arrangement as CWBA-400).
+#
+# A push to helix/11.1 keeps the jars and their POMs as the artifact "server-jars". They are published to the registry
+# the Pentaho Server build reads by rmansoor/pentaho-platform's patched-libraries workflow, not from here: that
+# registry belongs to pentaho-platform, and GitHub lets a workflow's own token publish Maven packages only to the
+# workflow's own repository.
+
+on:
+  push:
+    branches: [ 'helix/11.1' ]
+  pull_request:
+    branches: [ 'helix/11.1' ]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: server-jars-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21' # as the jar the server came with; the classes are for 17
+      # Not setup-java's own cache, which starts from nothing after every change to a pom.xml.
+      - id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-server-jars-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-server-jars-
+
+      # Pentaho's 11.1 artifacts (parent POMs, Kettle, ...) come from rmansoor/pentaho-platform's GitHub Packages
+      # registry; those this build needs are public, so the workflow's own token can read them.
+      - name: Write Maven settings
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<'EOF'
+          <settings>
+            <servers>
+              <server>
+                <id>github-packages</id>
+                <username>${env.GITHUB_ACTOR}</username>
+                <password>${env.GITHUB_TOKEN}</password>
+              </server>
+            </servers>
+            <mirrors>
+              <mirror>
+                <id>github-packages</id>
+                <mirrorOf>*,!central,!ci-repository,!github-packages</mirrorOf>
+                <url>https://maven.pkg.github.com/rmansoor/pentaho-platform</url>
+              </mirror>
+            </mirrors>
+            <profiles>
+              <profile>
+                <id>github-packages</id>
+                <repositories>
+                  <repository>
+                    <id>github-packages</id>
+                    <url>https://maven.pkg.github.com/rmansoor/pentaho-platform</url>
+                    <snapshots><enabled>true</enabled></snapshots>
+                  </repository>
+                  <repository>
+                    <id>ci-repository</id>
+                    <url>file://${env.RUNNER_TEMP}/ci-repository</url>
+                  </repository>
+                </repositories>
+                <pluginRepositories>
+                  <pluginRepository>
+                    <id>github-packages</id>
+                    <url>https://maven.pkg.github.com/rmansoor/pentaho-platform</url>
+                    <snapshots><enabled>true</enabled></snapshots>
+                  </pluginRepository>
+                </pluginRepositories>
+              </profile>
+            </profiles>
+            <activeProfiles>
+              <activeProfile>github-packages</activeProfile>
+            </activeProfiles>
+          </settings>
+          EOF
+
+      # The POMs name five upstream artifacts that only Pentaho's own repository had and our registry doesn't serve:
+      # GWT-FX (a GWT library the Java code doesn't use), the JavaScript bundles common-ui, pentaho-cdf-js and
+      # pentaho-js-build (zips for the web assets), and classic-core's test jar. Empty stand-ins take their place here,
+      # in a repository only this build reads; none of them goes into the jar we publish.
+      - name: Stand-ins for upstream-only artifacts
+        run: |
+          r="$RUNNER_TEMP/ci-repository"; e="$RUNNER_TEMP/empty"; mkdir -p "$e"
+          standin() { # groupPath artifactId version file-suffix [groupId: also write a POM]
+            d="$r/$1/$2/$3"; mkdir -p "$d"
+            jar --create --file "$d/$2-$3$4" -C "$e" .
+            [ -z "${5:-}" ] || echo "<project><modelVersion>4.0.0</modelVersion><groupId>$5</groupId><artifactId>$2</artifactId><version>$3</version></project>" > "$d/$2-$3.pom"
+          }
+          standin GWT-FX GWT-FX 0.5.0 .jar GWT-FX
+          standin pentaho common-ui 11.1.0.0-SNAPSHOT -js.zip pentaho
+          standin pentaho pentaho-cdf-js 11.1.0.0-SNAPSHOT .zip pentaho
+          standin pentaho pentaho-js-build 2.0.1 .zip pentaho
+          # only the test jar: its POM is classic-core's own, which the registry serves
+          standin org/pentaho/reporting/engine classic-core 11.1.0.0-SNAPSHOT -tests.jar
+
+      # Only the Java module (profile core): the web assets (module assemblies) and the JavaScript tests (karma, in the
+      # integration-test phase) aren't part of the jar the server takes. Node is only for those and for lint, and the
+      # parent POM's Node download server refuses us (401), so its steps are skipped, as is the require.js config
+      # aggregation and bundling (profiles javascript-requirecfg, javascript-bundle, override-pentaho-js-build): the jar
+      # the server ships has no JavaScript in it.
+      # Excluded: tests whose reports read a file HSQLDB (jdbc:hsqldb:file:… / jdbc:hsqldb:target/…). Our patched
+      # classic-core's JDBC policy (CWBA-298) refuses such connections on purpose, so with it they can't pass.
+      - name: Build and unit tests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # the core module's own step 'compressed' copies from the bundling's output, which is then not there
+          mkdir -p core/target/build-javascript/reportviewer
+          .github/ci-mvn.sh -B -ntp -Dcore -P '!all,!javascript-requirecfg,!javascript-bundle,!override-pentaho-js-build' -Dskip.installnodenpm -Dskip.npm -Dskip.karma -DfailIfNoTests=false \
+            -Dtest='!PageableHTMLTest#testAlreadyWithCacheKey+testCaching+testListener+testListenerFirstPageOff+testPageCount+testPaginate+testPaginatedHTML+testRequestPage+testSchedule,!FastCSVOutputTest#testGenerateNotFast,!FastStreamHtmlOutputTest#testGenerateNotFast,!FastXLSOutputTest#testGenerateNotFast,!FastXLSXOutputTest#testGenerateNotFast' package
+
+      - name: Collect the jar and its POM
+        run: |
+          mkdir server-jars
+          cp core/target/classic-core-platform-plugin-11.1.0.0-SNAPSHOT.jar server-jars/classic-core-platform-plugin.jar
+          cp core/pom.xml server-jars/classic-core-platform-plugin.pom
+          # its parent, which the jar's POM names
+          cp pom.xml server-jars/reporting-platform-plugin.pom
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-jars
+          path: server-jars/
+          retention-days: 90
+          if-no-files-found: error
+
+      # Only the downloads, for later runs. Pull requests read the branch's cache and don't save their own.
+      - name: Clean the Maven repository for the cache
+        if: github.ref == 'refs/heads/helix/11.1' && steps.m2.outputs.cache-hit != 'true'
+        run: |
+          # what this build installed, and the notes about failed downloads (not those about files that don't exist)
+          find ~/.m2/repository -name maven-metadata-local.xml -exec dirname {} \; | sort -u | while read -r d; do rm -rf "$d"; done
+          { find ~/.m2/repository -name '*.lastUpdated' -exec grep -lE '\.error=.' {} + || true; } | while read -r f; do rm -f "$f"; done
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/helix/11.1' && steps.m2.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: '**/target/*-reports/'
+          retention-days: 7
