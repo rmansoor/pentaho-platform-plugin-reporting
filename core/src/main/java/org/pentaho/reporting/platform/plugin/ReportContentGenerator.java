@@ -45,8 +45,46 @@ public class ReportContentGenerator extends ParameterContentGenerator {
   public ReportContentGenerator() {
   }
 
+  /**
+   * A report that couldn't be made, before any of it was sent (CWBA-688). Thrown instead of writing the message into
+   * a successful response, so the caller gets an error status (the platform answers it with 500) and can tell.
+   */
+  public static class ReportFailedException extends Exception {
+    private static final long serialVersionUID = 1L;
+
+    public ReportFailedException( final String message, final Throwable cause ) {
+      super( message, cause );
+    }
+  }
+
+  /** The output stream, counting what has been written: an error once content has started can only be appended. */
+  static final class CountingOutputStream extends java.io.FilterOutputStream {
+    private long count;
+
+    CountingOutputStream( final OutputStream out ) {
+      super( out );
+    }
+
+    @Override
+    public void write( final int b ) throws java.io.IOException {
+      out.write( b );
+      count++;
+    }
+
+    @Override
+    public void write( final byte[] b, final int off, final int len ) throws java.io.IOException {
+      out.write( b, off, len );
+      count += len;
+    }
+
+    long count() {
+      return count;
+    }
+  }
+
   @Override
-  public void createContent( final OutputStream outputStream ) throws Exception {
+  public void createContent( final OutputStream target ) throws Exception {
+    final CountingOutputStream outputStream = target == null ? null : new CountingOutputStream( target );
     final String id = UUIDUtil.getUUIDAsString();
     String path = null;
     RENDER_TYPE renderMode = null;
@@ -100,12 +138,16 @@ public class ReportContentGenerator extends ParameterContentGenerator {
       final String exceptionMessage = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getName();
       log.error( exceptionMessage, ex );
 
-      if ( outputStream != null ) {
-        outputStream.write( exceptionMessage.getBytes( "UTF-8" ) ); //$NON-NLS-1$
-        outputStream.flush();
-      } else {
+      if ( outputStream == null ) {
         throw new IllegalArgumentException();
       }
+      if ( outputStream.count() == 0 ) {
+        // nothing sent yet: fail the request, so it doesn't answer 200 with an error text as its content (CWBA-688)
+        throw new ReportFailedException( exceptionMessage, ex );
+      }
+      // part of the report has gone out already: the status can't change any more, so say it at the end
+      outputStream.write( exceptionMessage.getBytes( "UTF-8" ) ); //$NON-NLS-1$
+      outputStream.flush();
     }
   }
 

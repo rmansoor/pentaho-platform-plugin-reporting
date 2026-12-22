@@ -234,7 +234,13 @@ public class ExecuteReportContentHandler {
   }
 
   private void sendErrorResponse( final HttpServletResponse response, final OutputStream outputStream,
-      final StagingHandler reportStagingHandler ) throws IOException {
+      final StagingHandler reportStagingHandler ) throws IOException, ReportContentGenerator.ReportFailedException {
+    if ( reportStagingHandler.canSendHeaders() ) {
+      // Nothing has reached the caller yet: fail the request. Writing the message here would answer 200 with the
+      // message as the report, because the REST layer, not this response, decides the status (CWBA-688).
+      throw new ReportContentGenerator.ReportFailedException(
+        Messages.getInstance().getString( "ReportPlugin.ReportValidationFailed" ), null ); //$NON-NLS-1$
+    }
     if ( response != null ) {
       response.setStatus( HttpServletResponse.SC_INTERNAL_SERVER_ERROR );
     }
