@@ -90,6 +90,24 @@ jobs:
           </settings>
           EOF
 
+      # The POMs name five upstream artifacts that only Pentaho's own repository had and our registry doesn't serve:
+      # GWT-FX (a GWT library the Java code doesn't use), the JavaScript bundles common-ui, pentaho-cdf-js and
+      # pentaho-js-build (zips for the web assets), and classic-core's test jar. Empty stand-ins take their place here,
+      # in a repository only this build reads; none of them goes into the jar we publish.
+      - name: Stand-ins for upstream-only artifacts
+        run: |
+          r="$RUNNER_TEMP/ci-repository"; e="$RUNNER_TEMP/empty"; mkdir -p "$e"
+          standin() { # groupPath artifactId version file-suffix groupId
+            d="$r/$1/$2/$3"; mkdir -p "$d"
+            jar --create --file "$d/$2-$3$4" -C "$e" .
+            [ -f "$d/$2-$3.pom" ] || echo "<project><modelVersion>4.0.0</modelVersion><groupId>$5</groupId><artifactId>$2</artifactId><version>$3</version></project>" > "$d/$2-$3.pom"
+          }
+          standin GWT-FX GWT-FX 0.5.0 .jar GWT-FX
+          standin pentaho common-ui 11.1.0.0-SNAPSHOT -js.zip pentaho
+          standin pentaho pentaho-cdf-js 11.1.0.0-SNAPSHOT .zip pentaho
+          standin pentaho pentaho-js-build 2.0.1 .zip pentaho
+          standin org/pentaho/reporting/engine classic-core 11.1.0.0-SNAPSHOT -tests.jar org.pentaho.reporting.engine
+
       # Only the Java module (profile core): the web assets (module assemblies) and the JavaScript tests (karma, in the
       # integration-test phase) aren't part of the jar the server takes. Node is only for those and for lint, and the
       # parent POM's Node download server refuses us (401), so its steps are skipped.
