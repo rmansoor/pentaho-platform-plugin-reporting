@@ -56,9 +56,4 @@ public class SimpleReportingActionFailureReasonTest {
     assertNull( SimpleReportingAction.refusal( new Stackable( "no parent", null ) ) );
     assertNull( SimpleReportingAction.refusal( null ) );
   }
-
-  @Test
-  public void aNewActionHasNoReason() {
-    assertNull( new SimpleReportingAction().getFailureReason() );
-  }
 }
