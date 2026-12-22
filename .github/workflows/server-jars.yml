@@ -120,6 +120,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # the core module's own step 'compressed' copies from the bundling's output, which is then not there
+          mkdir -p core/target/build-javascript/reportviewer
           .github/ci-mvn.sh -B -ntp -Dcore -P '!all,!javascript-requirecfg,!javascript-bundle,!override-pentaho-js-build' -Dskip.installnodenpm -Dskip.npm -Dskip.karma -DfailIfNoTests=false \
             -Dtest='!PageableHTMLTest#testAlreadyWithCacheKey+testCaching+testListener+testListenerFirstPageOff+testPageCount+testPaginate+testPaginatedHTML+testRequestPage+testSchedule,!FastCSVOutputTest#testGenerateNotFast,!FastStreamHtmlOutputTest#testGenerateNotFast,!FastXLSOutputTest#testGenerateNotFast,!FastXLSXOutputTest#testGenerateNotFast' package
 
