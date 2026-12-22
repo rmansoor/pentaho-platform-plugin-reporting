@@ -183,7 +183,12 @@ public class ExecuteReportContentHandlerTest {
     when( reportComponent.execute() )
       .thenThrow( new Exception( "execution should not be called if valiedation failed" ) );
 
-    handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+    try {
+      handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+      fail( "a failed run that sent nothing must fail the request (CWBA-688)" );
+    } catch ( ReportContentGenerator.ReportFailedException expected ) {
+      // the audit lines are still written
+    }
 
     verify( audit, times( 1 ) ).audit(
       eq( sessionId ),
@@ -225,7 +230,12 @@ public class ExecuteReportContentHandlerTest {
 
     when( reportComponent.execute() ).thenReturn( false );
 
-    handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+    try {
+      handler.createReportContent( outputStream, fileId, path, true, reportComponent, audit );
+      fail( "a failed run that sent nothing must fail the request (CWBA-688)" );
+    } catch ( ReportContentGenerator.ReportFailedException expected ) {
+      // the audit lines are still written
+    }
 
     verify( audit, times( 1 ) ).audit(
       eq( sessionId ),

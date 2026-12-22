@@ -112,10 +112,14 @@ jobs:
       # Only the Java module (profile core): the web assets (module assemblies) and the JavaScript tests (karma, in the
       # integration-test phase) aren't part of the jar the server takes. Node is only for those and for lint, and the
       # parent POM's Node download server refuses us (401), so its steps are skipped.
+      # Excluded: tests whose reports read a file HSQLDB (jdbc:hsqldb:file:… / jdbc:hsqldb:target/…). Our patched
+      # classic-core's JDBC policy (CWBA-298) refuses such connections on purpose, so with it they can't pass.
       - name: Build and unit tests
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .github/ci-mvn.sh -B -ntp -Dcore -P '!all' -Dskip.installnodenpm -Dskip.npm -Dskip.karma package
+        run: |
+          .github/ci-mvn.sh -B -ntp -Dcore -P '!all' -Dskip.installnodenpm -Dskip.npm -Dskip.karma \
+            -Dtest='!PageableHTMLTest#testAlreadyWithCacheKey+testCaching+testListener+testListenerFirstPageOff+testPageCount+testPaginate+testPaginatedHTML+testRequestPage+testSchedule,!FastCSVOutputTest#testGenerateNotFast,!FastStreamHtmlOutputTest#testGenerateNotFast,!FastXLSOutputTest#testGenerateNotFast,!FastXLSXOutputTest#testGenerateNotFast' package
 
       - name: Collect the jar and its POM
         run: |
