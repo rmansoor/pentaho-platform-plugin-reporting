@@ -13,6 +13,7 @@
 package org.pentaho.reporting.platform.plugin;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -37,9 +38,21 @@ import static org.junit.Assert.fail;
 /** CWBA-729: a report's main query, run with a schedule's parameters, gives the rows written to a connector table. */
 public class ReportRowSourceTest {
 
+  /** Helix's classic-core (JdbcPolicies.TRUST_EMBEDDED) opens embedded in-memory databases only when trusted. */
+  private static final String TRUST_EMBEDDED =
+    "org.pentaho.reporting.engine.classic.core.modules.misc.datafactory.sql.JdbcPolicy.TrustEmbeddedDatabases";
+  private static String trustBefore;
+
   @BeforeClass
   public static void boot() {
     ClassicEngineBoot.getInstance().start();
+    trustBefore = ClassicEngineBoot.getInstance().getEditableConfig().getConfigProperty( TRUST_EMBEDDED );
+    ClassicEngineBoot.getInstance().getEditableConfig().setConfigProperty( TRUST_EMBEDDED, "true" );
+  }
+
+  @AfterClass
+  public static void untrust() {
+    ClassicEngineBoot.getInstance().getEditableConfig().setConfigProperty( TRUST_EMBEDDED, trustBefore );
   }
 
   @After
