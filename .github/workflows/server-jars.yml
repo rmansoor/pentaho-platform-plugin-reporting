@@ -97,16 +97,17 @@ jobs:
       - name: Stand-ins for upstream-only artifacts
         run: |
           r="$RUNNER_TEMP/ci-repository"; e="$RUNNER_TEMP/empty"; mkdir -p "$e"
-          standin() { # groupPath artifactId version file-suffix groupId
+          standin() { # groupPath artifactId version file-suffix [groupId: also write a POM]
             d="$r/$1/$2/$3"; mkdir -p "$d"
             jar --create --file "$d/$2-$3$4" -C "$e" .
-            [ -f "$d/$2-$3.pom" ] || echo "<project><modelVersion>4.0.0</modelVersion><groupId>$5</groupId><artifactId>$2</artifactId><version>$3</version></project>" > "$d/$2-$3.pom"
+            [ -z "${5:-}" ] || echo "<project><modelVersion>4.0.0</modelVersion><groupId>$5</groupId><artifactId>$2</artifactId><version>$3</version></project>" > "$d/$2-$3.pom"
           }
           standin GWT-FX GWT-FX 0.5.0 .jar GWT-FX
           standin pentaho common-ui 11.1.0.0-SNAPSHOT -js.zip pentaho
           standin pentaho pentaho-cdf-js 11.1.0.0-SNAPSHOT .zip pentaho
           standin pentaho pentaho-js-build 2.0.1 .zip pentaho
-          standin org/pentaho/reporting/engine classic-core 11.1.0.0-SNAPSHOT -tests.jar org.pentaho.reporting.engine
+          # only the test jar: its POM is classic-core's own, which the registry serves
+          standin org/pentaho/reporting/engine classic-core 11.1.0.0-SNAPSHOT -tests.jar
 
       # Only the Java module (profile core): the web assets (module assemblies) and the JavaScript tests (karma, in the
       # integration-test phase) aren't part of the jar the server takes. Node is only for those and for lint, and the
