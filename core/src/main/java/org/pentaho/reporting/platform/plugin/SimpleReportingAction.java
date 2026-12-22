@@ -131,6 +131,8 @@ public class SimpleReportingAction implements IStreamProcessingAction, IStreamin
   private String outputTarget;
   private String defaultOutputTarget;
   private MasterReport report;
+  /** Why the last run failed, when it is something an administrator can act on (CWBA-747). */
+  private volatile String failureReason;
   protected Map<String, Object> inputs;
   private OutputStream outputStream;
   private InputStream reportDefinitionInputStream;
@@ -867,6 +869,42 @@ public class SimpleReportingAction implements IStreamProcessingAction, IStreamin
     return true;
   }
 
+  /**
+   * Why the last run failed, in words for people, or null. The scheduler shows it in the run history
+   * (FailureReasons, found by name). Only the server's refusal to run a report's PDI transformation is given: its
+   * message says what an administrator can do.
+   */
+  public String getFailureReason() {
+    return failureReason;
+  }
+
+  /** Simple name of the report engine's refusal (classic-extensions-kettle), matched by name: no compile dependency. */
+  static final String REFUSAL = "KettleRunRefusedException";
+
+  /**
+   * The engine's refusal message anywhere in the chain, or null. The engine chains through getParentThrowable() as well
+   * as getCause().
+   */
+  static String refusal( final Throwable t ) {
+    Throwable e = t;
+    for ( int depth = 0; e != null && depth < 20; depth++ ) {
+      if ( REFUSAL.equals( e.getClass().getSimpleName() ) ) {
+        return e.getMessage();
+      }
+      Throwable next = e.getCause();
+      if ( next == null ) {
+        try {
+          final Object p = e.getClass().getMethod( "getParentThrowable" ).invoke( e );
+          next = p instanceof Throwable ? (Throwable) p : null;
+        } catch ( final Exception | LinkageError ignored ) {
+          next = null;
+        }
+      }
+      e = next == e ? null : next;
+    }
+    return null;
+  }
+
   public void execute() throws Exception {
     if ( !_execute() ) {
       throw new Exception( "execution failed for an unspecified reason" );
@@ -881,6 +919,7 @@ public class SimpleReportingAction implements IStreamProcessingAction, IStreamin
    * @throws Exception
    */
   public boolean _execute() throws Exception {
+    failureReason = null;
     if ( inputs != null ) {
       if ( StringUtils.isEmpty( outputTarget ) == false && outputTarget.equals( "table/html;page-mode=page" ) ) {
         setPaginateOutput( true );
@@ -957,6 +996,7 @@ public class SimpleReportingAction implements IStreamProcessingAction, IStreamin
         }
       }
     } catch ( Throwable t ) {
+      failureReason = refusal( t );
       log.error( Messages.getInstance().getString( "ReportPlugin.executionFailed" ), t );
     }
     // lets not pretend we were successfull, if the export type was not a valid one.
