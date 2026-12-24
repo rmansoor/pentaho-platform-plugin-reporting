@@ -927,8 +927,10 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
         try {
           var url = window.location.href.split('?')[0];
           this.cancel(this._currentReportStatus, this._currentReportUuid);
+          var me = this;
           setTimeout(function () {
-            pentahoPost(url.substring(0, url.indexOf("/api/repos")) + '/plugin/reporting/api/cache/clear', '', callback, 'text/text');
+            // CWBA-749: a change made with the session cookie needs the session's CSRF token, or the server answers 403
+            me._csrfPost(url.substring(0, url.indexOf("/api/repos")) + '/plugin/reporting/api/cache/clear', callback, 'text/text');
           }, this.reportPrompt._pollingInterval);
         } catch (e) {
           logger && logger.log("Can't clear cache.");
@@ -1686,12 +1688,17 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
       },
 
       /**
-       * Saves the current job's output (POST jobs/{id}/schedule). It changes the repository, so the server checks the
-       * session's CSRF token, as for every change made with the session cookie (CWBA-749).
+       * POSTs with the session's CSRF token: the server checks it on every change made with the session cookie and
+       * answers 403 without it (CWBA-746, CWBA-749). Where the page has no CSRF helper, it posts without a token.
        */
-      _saveOutput : function (url) {
+      _csrfPost : function (url, callback, mimeType) {
         var token = (window.pho && pho.csrfUtil) ? pho.csrfUtil.getToken(url) : null;
-        pentahoPost(url, "", undefined, "text/text", token);
+        return pentahoPost(url, "", callback, mimeType, token);
+      },
+
+      /** Saves the current job's output (POST jobs/{id}/schedule); it changes the repository (CWBA-749). */
+      _saveOutput : function (url) {
+        this._csrfPost(url, undefined, "text/text");
       },
 
       _getAutoScheduleScreenBtnCallbacks : function (mainReportGeneration, url){
