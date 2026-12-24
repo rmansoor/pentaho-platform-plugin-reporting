@@ -360,6 +360,32 @@ public class JobManagerTest {
   }
 
 
+  /** CWBA-749: saving a job's output changes the repository, so it answers POST only (GET gets 405). */
+  @Test
+  public void testSavingTheOutputTakesPostOnly() throws Exception {
+    for ( java.lang.reflect.Method m : JobManager.class.getMethods() ) {
+      jakarta.ws.rs.Path path = m.getAnnotation( jakarta.ws.rs.Path.class );
+      if ( path != null && path.value().endsWith( "/schedule" ) ) {
+        assertNotNull( m.getName(), m.getAnnotation( jakarta.ws.rs.POST.class ) );
+        assertNull( m.getName(), m.getAnnotation( jakarta.ws.rs.GET.class ) );
+      }
+    }
+    assertNull( JobManager.class.getMethod( "schedule", String.class, boolean.class ).getAnnotation( jakarta.ws.rs.Path.class ) );
+  }
+
+  /** CWBA-749: the report viewer's save without a new location now comes as a POST. */
+  @Test
+  public void testPostWithoutLocationSavesWhereTheViewerAsked() throws Exception {
+    final JobManager jobManager = new JobManager( true, 1000, 1000, true );
+    final Response response = jobManager.confirmSchedule( uuid.toString(), true, false, null, null );
+    assertEquals( 200, response.getStatus() );
+    verify( executor, times( 1 ) ).schedule( any(), any() );
+
+    final Response before = jobManager.confirmSchedule( uuid.toString(), false, false, "", "" );
+    assertEquals( 200, before.getStatus() );
+    verify( executor, times( 1 ) ).preSchedule( any(), any() );
+  }
+
   @SuppressWarnings( "unchecked" )
   @Test
   public void testConfirmSchedulingNoFolderId() throws Exception {
