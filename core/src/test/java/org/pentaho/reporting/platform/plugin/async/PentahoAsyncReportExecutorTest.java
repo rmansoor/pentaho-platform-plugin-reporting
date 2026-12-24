@@ -82,7 +82,6 @@ public class PentahoAsyncReportExecutorTest {
 
   @Rule public Timeout globalTimeout = new Timeout( 10000 );
 
-  public static final int MILLIS = 1500;
   /** the longest a test waits for the executor's threads; a passing run takes milliseconds */
   private static final long WAIT = 5000;
 
@@ -187,10 +186,7 @@ public class PentahoAsyncReportExecutorTest {
     PentahoAsyncExecutor exec = new PentahoAsyncExecutor( 10, autoSchedulerThreshold );
     UUID id = exec.addTask( task1, session1 );
     Future<IFixedSizeStreamingContent> result = exec.getFuture( id, session1 );
-    while ( result.isDone() ) {
-      Thread.sleep( MILLIS );
-    }
-    IFixedSizeStreamingContent resultInput = result.get();
+    result.get( WAIT, TimeUnit.MILLISECONDS );
 
     String actual = new String(CharStreams.toString( new InputStreamReader( input.getStream()) )) ;
 
@@ -218,6 +214,17 @@ public class PentahoAsyncReportExecutorTest {
     // should be ok now
     r2 = exec.getFuture( id2, session2 );
     assertNotNull( r2 );
+  }
+
+  /** Waits until the executor has dropped the task's future (it does when the run and its callbacks end). */
+  private static void awaitFutureGone( final PentahoAsyncExecutor exec, final UUID id, final IPentahoSession session ) {
+    final long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos( WAIT );
+    while ( exec.getFuture( id, session ) != null ) {
+      if ( System.nanoTime() > end ) {
+        throw new AssertionError( "the executor still has the future after " + WAIT + " ms" );
+      }
+      java.util.concurrent.locks.LockSupport.parkNanos( TimeUnit.MILLISECONDS.toNanos( 5 ) );
+    }
   }
 
   private PentahoAsyncReportExecution createMockCallable( IPentahoSession session ) {
@@ -441,6 +448,8 @@ public class PentahoAsyncReportExecutorTest {
 
   @Test( expected = IllegalStateException.class ) public void testScheduleAfterCallback() throws InterruptedException {
     final CountDownLatch latch = new CountDownLatch( 1 );
+    // the task runs only once the test has scheduled it (see testScheduleBeforeCallback)
+    final CountDownLatch release = new CountDownLatch( 1 );
     final PentahoAsyncExecutor exec = new PentahoAsyncExecutor( 1, autoSchedulerThreshold ) {
 
 
@@ -468,9 +477,8 @@ public class PentahoAsyncReportExecutorTest {
     final UUID id1 = exec.addTask( new PentahoAsyncReportExecution( "junit-path",
       component, handler, session1, "not null", AuditWrapper.NULL ) {
       @Override public IFixedSizeStreamingContent call() throws Exception {
-        final IFixedSizeStreamingContent call = super.call();
-
-        return call;
+        release.await();
+        return super.call();
       }
 
       @Override
@@ -480,16 +488,19 @@ public class PentahoAsyncReportExecutorTest {
       }
     }, session1 );
 
-    assertTrue( exec.schedule( id1, session1 ) );
+    try {
+      assertTrue( exec.schedule( id1, session1 ) );
 
-
-    final IAsyncReportState state = exec.getReportState( id1, session1 );
-    assertNotNull( state );
-    assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
-
+      final IAsyncReportState state = exec.getReportState( id1, session1 );
+      assertNotNull( state );
+      assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
+    } finally {
+      release.countDown();
+    }
 
     latch.await();
-    Thread.sleep( MILLIS );
+    // the callback that wrote the output drops the future when it ends; scheduling again then fails
+    awaitFutureGone( exec, id1, session1 );
 
     exec.schedule( id1, session1 );
   }
@@ -804,7 +815,7 @@ public class PentahoAsyncReportExecutorTest {
     exec.schedule( id1, session1 );
     assertNotNull( exec.getFuture( id1, session1 ) );
     latch.countDown();
-    Thread.sleep( MILLIS );
+    awaitFutureGone( exec, id1, session1 );
     assertNull( exec.getFuture( id1, session1 ) );
 
 
