@@ -927,8 +927,10 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
         try {
           var url = window.location.href.split('?')[0];
           this.cancel(this._currentReportStatus, this._currentReportUuid);
+          var me = this;
           setTimeout(function () {
-            pentahoPost(url.substring(0, url.indexOf("/api/repos")) + '/plugin/reporting/api/cache/clear', '', callback, 'text/text');
+            // CWBA-749: a change made with the session cookie needs the session's CSRF token, or the server answers 403
+            me._csrfPost(url.substring(0, url.indexOf("/api/repos")) + '/plugin/reporting/api/cache/clear', callback, 'text/text');
           }, this.reportPrompt._pollingInterval);
         } catch (e) {
           logger && logger.log("Can't clear cache.");
@@ -1656,7 +1658,8 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
         //Schedule button callback
         function scheduleReport() {
           var urlSchedule = url.substring(0, url.indexOf("/api/repos")) + '/plugin/reporting/api/jobs/' + me._currentReportUuid + '/schedule';
-          pentahoGet(urlSchedule, "confirm=" + !me.reportPrompt._promptForLocation);
+          // CWBA-749: saving the output changes the repository, so it is a POST (with the CSRF token)
+          me._saveOutput(urlSchedule + "?confirm=" + !me.reportPrompt._promptForLocation);
           me._manuallyScheduled = true;
 
           registry.byId('feedbackScreen').hide();
@@ -1682,6 +1685,20 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
           hideDlgAndPane(registry.byId('feedbackScreen'));
         }.bind(me)
       ]
+      },
+
+      /**
+       * POSTs with the session's CSRF token: the server checks it on every change made with the session cookie and
+       * answers 403 without it (CWBA-746, CWBA-749). Where the page has no CSRF helper, it posts without a token.
+       */
+      _csrfPost : function (url, callback, mimeType) {
+        var token = (window.pho && pho.csrfUtil) ? pho.csrfUtil.getToken(url) : null;
+        return pentahoPost(url, "", callback, mimeType, token);
+      },
+
+      /** Saves the current job's output (POST jobs/{id}/schedule); it changes the repository (CWBA-749). */
+      _saveOutput : function (url) {
+        this._csrfPost(url, undefined, "text/text");
       },
 
       _getAutoScheduleScreenBtnCallbacks : function (mainReportGeneration, url){
@@ -1723,7 +1740,7 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
             function confirm() {
               autoScheduleDlg.hide();
               var urlSchedule = url.substring(0, url.indexOf("/api/repos")) + '/plugin/reporting/api/jobs/' + me._currentReportUuid + '/schedule';
-              pentahoGet(urlSchedule, "confirm=true");
+              me._saveOutput(urlSchedule + "?confirm=true");
               me._locationPromptFinished = true;
               me._keepPolling(me._currentReportUuid, url, mainReportGeneration);
             }.bind(me),

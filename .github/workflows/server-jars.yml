@@ -1,7 +1,7 @@
 name: server-jars
 
 # Builds and tests the reporting plugin jar the Pentaho Server ships, classic-core-platform-plugin (CWBA-688; the same
-# arrangement as CWBA-400).
+# arrangement as CWBA-400), and makes the plugin's web package, classic-core-platform-plugin-package (CWBA-749).
 #
 # A push to helix/11.1 keeps the jars and their POMs as the artifact "server-jars". They are published to the registry
 # the Pentaho Server build reads by rmansoor/pentaho-platform's patched-libraries workflow, not from here: that
@@ -132,6 +132,20 @@ jobs:
           cp core/pom.xml server-jars/classic-core-platform-plugin.pom
           # its parent, which the jar's POM names
           cp pom.xml server-jars/reporting-platform-plugin.pom
+
+      # CWBA-749, CWBA-835: the plugin's web package (pentaho-solutions/system/reporting on the server), made from the
+      # stock upload with this repository's web files; see .github/package/build-viewer-package.py. The stock zip and
+      # POM are pinned to their upload (the script checks the zip's sha256): once patched-libraries publishes ours under
+      # the same version, "latest" is no longer the stock one.
+      - name: Build the web package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STOCK: https://maven.pkg.github.com/rmansoor/pentaho-platform/org/pentaho/reporting/plugin/classic-core-platform-plugin-package/11.1.0.0-SNAPSHOT/classic-core-platform-plugin-package-11.1.0.0-20261129.190811-1
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$STOCK.zip" -o "$RUNNER_TEMP/stock-package.zip"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$STOCK.pom" -o server-jars/classic-core-platform-plugin-package.pom
+          python3 -I .github/package/build-viewer-package.py "$RUNNER_TEMP/stock-package.zip" "$GITHUB_WORKSPACE" \
+            server-jars/classic-core-platform-plugin-package.zip | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:

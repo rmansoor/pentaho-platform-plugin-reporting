@@ -496,6 +496,47 @@ define(["reportviewer/reportviewer", "reportviewer/reportviewer-logging", "repor
         });
       });
 
+      describe("saving a job's output and clearing the cache (CWBA-749)", function() {
+        afterEach(function() {
+          delete window.pho;
+        });
+
+        it("posts with the session's CSRF token", function() {
+          var token = { header: "X-CSRF-TOKEN", token: "t0k3n" };
+          window.pho = { csrfUtil: { getToken: jasmine.createSpy("getToken").and.returnValue(token) } };
+          pentahoPost = jasmine.createSpy("pentahoPost");
+          var url = "/pentaho/plugin/reporting/api/jobs/6660666/schedule?confirm=true";
+
+          reportViewer._saveOutput(url);
+
+          expect(window.pho.csrfUtil.getToken).toHaveBeenCalledWith(url);
+          expect(pentahoPost).toHaveBeenCalledWith(url, "", undefined, "text/text", token);
+        });
+
+        it("clears the report cache with the session's CSRF token", function() {
+          var token = { header: "X-CSRF-TOKEN", token: "t0k3n" };
+          window.pho = { csrfUtil: { getToken: jasmine.createSpy("getToken").and.returnValue(token) } };
+          pentahoPost = jasmine.createSpy("pentahoPost");
+          spyOn(reportViewer, "cancel");
+          var done = function() {};
+          jasmine.clock().install();
+          try {
+            reportViewer.clearReportCache(done);
+            jasmine.clock().tick(reportViewer.reportPrompt._pollingInterval + 1);
+          } finally {
+            jasmine.clock().uninstall();
+          }
+          expect(pentahoPost).toHaveBeenCalledWith(jasmine.stringMatching(/\/plugin\/reporting\/api\/cache\/clear$/), "",
+            done, "text/text", token);
+        });
+
+        it("still posts where the page has no CSRF helper", function() {
+          pentahoPost = jasmine.createSpy("pentahoPost");
+          reportViewer._saveOutput("/x/schedule?confirm=false");
+          expect(pentahoPost).toHaveBeenCalledWith("/x/schedule?confirm=false", "", undefined, "text/text", null);
+        });
+      });
+
       describe("_updateReportContentCore sync mode", function() {
 
         var expectedStatus = "\"FINISHED\"";

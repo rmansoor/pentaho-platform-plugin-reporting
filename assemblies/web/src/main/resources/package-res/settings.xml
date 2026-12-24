@@ -13,8 +13,8 @@
 <settings>
     <!-- set this to true for production, and false for development/localization -->
     <cache-messages>true</cache-messages>
-    <!-- how far ahead to set the browser's cache -->
-    <max-age>2628001</max-age>
+    <!-- how far ahead to set the browser's cache: one day, so a fixed viewer reaches browsers soon (CWBA-749) -->
+    <max-age>86400</max-age>
     <cache>true</cache>
 	
 	<force-prpti-output-unlock>false</force-prpti-output-unlock>

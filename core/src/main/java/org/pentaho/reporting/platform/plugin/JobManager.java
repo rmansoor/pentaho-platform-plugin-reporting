@@ -220,11 +220,12 @@ public class JobManager {
     }
   }
 
-  @GET
-  @Path( "{job_id}/schedule" )
-  @Produces( TEXT_PLAIN )
-  public Response schedule( @PathParam( "job_id" ) final String jobId, @DefaultValue( "true" )
-                            @QueryParam( "confirm" ) final boolean confirm ) {
+  /**
+   * Saves the job's output where the report viewer asked (or, with {@code confirm} false, gets it ready to be saved).
+   * Reached only through {@link #confirmSchedule} without a location: saving changes the repository, so it takes POST
+   * and the server's CSRF check like every other change (CWBA-749); a GET is answered 405.
+   */
+  public Response schedule( final String jobId, final boolean confirm ) {
     try {
       ExecutionContext context = getContext( jobId );
 
@@ -257,6 +258,10 @@ public class JobManager {
                                    @QueryParam( "recalculateFinished" ) final boolean recalculateFinished,
                                    @QueryParam( "folderId" ) final String folderId,
                                    @QueryParam( "newName" ) final String newName ) {
+    if ( StringUtil.isEmpty( folderId ) && StringUtil.isEmpty( newName ) ) {
+      // CWBA-749: the report viewer's save without a new location (it used to send this as a GET)
+      return schedule( jobId, confirm );
+    }
     try {
       //We can't go further without folder id and file name
       if ( StringUtil.isEmpty( folderId ) || StringUtil.isEmpty( newName ) ) {
