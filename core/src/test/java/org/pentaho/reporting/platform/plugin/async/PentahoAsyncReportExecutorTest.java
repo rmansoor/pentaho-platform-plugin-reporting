@@ -65,6 +65,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
@@ -82,6 +83,8 @@ public class PentahoAsyncReportExecutorTest {
   @Rule public Timeout globalTimeout = new Timeout( 10000 );
 
   public static final int MILLIS = 1500;
+  /** the longest a test waits for the executor's threads; a passing run takes milliseconds */
+  private static final long WAIT = 5000;
 
   IPentahoSession session1 = mock( IPentahoSession.class );
   IPentahoSession session2 = mock( IPentahoSession.class );
@@ -492,7 +495,9 @@ public class PentahoAsyncReportExecutorTest {
   }
 
   @Test public void testScheduleBeforeCallback() throws InterruptedException {
-    final CountDownLatch latch = new CountDownLatch( 1 );
+    // the task runs only once the test has scheduled it: else the run can fail first (FAILED is final) and the schedule
+    // is refused
+    final CountDownLatch release = new CountDownLatch( 1 );
 
     final PentahoAsyncExecutor exec = new PentahoAsyncExecutor( 1, autoSchedulerThreshold );
 
@@ -502,9 +507,8 @@ public class PentahoAsyncReportExecutorTest {
     final PentahoAsyncReportExecution task = spy( new PentahoAsyncReportExecution( "junit-path",
       component, handler, session1, "not null", AuditWrapper.NULL ) {
       @Override public IFixedSizeStreamingContent call() throws Exception {
-        final IFixedSizeStreamingContent call = super.call();
-        latch.await();
-        return call;
+        release.await();
+        return super.call();
       }
 
       @Override
@@ -516,11 +520,11 @@ public class PentahoAsyncReportExecutorTest {
 
     final UUID id1 = exec.addTask( task, session1 );
 
-    assertTrue( exec.schedule( id1, session1 ) );
-
-    Thread.sleep( MILLIS );
-
-    latch.countDown();
+    try {
+      assertTrue( exec.schedule( id1, session1 ) );
+    } finally {
+      release.countDown();
+    }
 
     assertFalse( exec.schedule( id1, session1 ) );
 
@@ -656,6 +660,8 @@ public class PentahoAsyncReportExecutorTest {
 
   @Test public void testNotifyListeners() throws InterruptedException {
     final CountDownLatch latch = new CountDownLatch( 1 );
+    // the task runs only once the test has scheduled it (see testScheduleBeforeCallback)
+    final CountDownLatch release = new CountDownLatch( 1 );
 
     final UUID uuid = UUID.randomUUID();
 
@@ -680,36 +686,43 @@ public class PentahoAsyncReportExecutorTest {
         return testListener;
       }
 
+      @Override public IFixedSizeStreamingContent call() throws Exception {
+        release.await();
+        return super.call();
+      }
+
       @Override public synchronized boolean schedule() {
         super.schedule();
         return true;
       }
     }, session1 );
 
-    assertTrue( exec.schedule( id1, session1 ) );
+    try {
+      assertTrue( exec.schedule( id1, session1 ) );
 
-    final IAsyncReportState state = exec.getReportState( id1, session1 );
-    assertNotNull( state );
-    assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
-
+      final IAsyncReportState state = exec.getReportState( id1, session1 );
+      assertNotNull( state );
+      assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
+    } finally {
+      release.countDown();
+    }
 
     latch.await();
 
-    Thread.sleep( MILLIS );
-
+    // before or after the output is written, the new location is applied once: at once, or when writing ends
     exec.updateSchedulingLocation( id1, session1, "/target", "test" );
 
-    verify( repository, times( 1 ) ).getFileById( uuid );
+    verify( repository, timeout( WAIT ).times( 1 ) ).getFileById( uuid );
 
   }
 
-  @Test public void testRequestLocationAfterCallback() throws InterruptedException {
-    final CountDownLatch latch = new CountDownLatch( 1 );
-
+  @Test public void testRequestLocationAfterCallback() throws Exception {
     final ExecutorService executorService = Executors.newSingleThreadExecutor();
 
+    // get(): an assertion that fails in there fails the test, rather than leaving it waiting
     executorService.submit( () -> {
-      final CountDownLatch latch1 = new CountDownLatch( 1 );
+      // the task runs only once the test has scheduled it (see testScheduleBeforeCallback)
+      final CountDownLatch release = new CountDownLatch( 1 );
       final PentahoAsyncExecutor exec = new PentahoAsyncExecutor( 1, autoSchedulerThreshold ) {
 
 
@@ -737,9 +750,8 @@ public class PentahoAsyncReportExecutorTest {
       final UUID id1 = exec.addTask( new PentahoAsyncReportExecution( "junit-path",
         component, handler, session1, "not null", AuditWrapper.NULL ) {
         @Override public IFixedSizeStreamingContent call() throws Exception {
-          final IFixedSizeStreamingContent call = super.call();
-          latch1.countDown();
-          return call;
+          release.await();
+          return super.call();
         }
 
         @Override
@@ -749,26 +761,21 @@ public class PentahoAsyncReportExecutorTest {
         }
       }, session1 );
 
-      assertTrue( exec.schedule( id1, session1 ) );
+      try {
+        assertTrue( exec.schedule( id1, session1 ) );
 
-
-      final IAsyncReportState state = exec.getReportState( id1, session1 );
-      assertNotNull( state );
-      assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
-
+        final IAsyncReportState state = exec.getReportState( id1, session1 );
+        assertNotNull( state );
+        assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
+      } finally {
+        release.countDown();
+      }
 
       exec.updateSchedulingLocation( id1, session1, "test", "test" );
-      try {
-        Thread.sleep( MILLIS );
-      } catch ( InterruptedException e ) {
-        e.printStackTrace();
-      }
-      latch.countDown();
-    } );
-    latch.await();
+    } ).get( WAIT, TimeUnit.MILLISECONDS );
+    executorService.shutdown();
 
-
-    verify( repository, times( 1 ) ).getFileById( "test_id" );
+    verify( repository, timeout( WAIT ).times( 1 ) ).getFileById( "test_id" );
   }
 
   @Test
