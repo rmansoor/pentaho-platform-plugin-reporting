@@ -587,6 +587,8 @@ public class PentahoAsyncReportExecutorTest {
 
 
   @Test public void testUpdateSchedulingLocation() {
+    // the task runs only once the test has scheduled it (see testScheduleBeforeCallback)
+    final CountDownLatch release = new CountDownLatch( 1 );
 
     final PentahoAsyncExecutor exec = new PentahoAsyncExecutor( 10, autoSchedulerThreshold );
 
@@ -601,6 +603,11 @@ public class PentahoAsyncReportExecutorTest {
         return testListener;
       }
 
+      @Override public IFixedSizeStreamingContent call() throws Exception {
+        release.await();
+        return super.call();
+      }
+
       @Override public synchronized boolean schedule() {
         super.schedule();
         return true;
@@ -608,12 +615,16 @@ public class PentahoAsyncReportExecutorTest {
 
     }, session1 );
 
-    assertTrue( exec.schedule( id1, session1 ) );
+    try {
+      assertTrue( exec.schedule( id1, session1 ) );
 
-    final IAsyncReportState state = exec.getReportState( id1, session1 );
-    assertNotNull( state );
-    assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
-    exec.updateSchedulingLocation( id1, session1, "/target", "test" );
+      final IAsyncReportState state = exec.getReportState( id1, session1 );
+      assertNotNull( state );
+      assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
+      exec.updateSchedulingLocation( id1, session1, "/target", "test" );
+    } finally {
+      release.countDown();
+    }
 
   }
 
@@ -980,7 +991,14 @@ public class PentahoAsyncReportExecutorTest {
   }
 
 
-  @Test public synchronized void testRecalculate() {
+  @Test public synchronized void testRecalculate() throws Exception {
+    // recalculate() adds a copy of the task that runs the (mocked) component: it waits until the test has scheduled it,
+    // else it can fail first (FAILED is final) and the schedule is refused (see testScheduleBeforeCallback)
+    final CountDownLatch release = new CountDownLatch( 1 );
+    when( component.execute() ).thenAnswer( i -> {
+      release.await();
+      return true;
+    } );
 
     final PentahoAsyncExecutor exec = new PentahoAsyncExecutor( 10, autoSchedulerThreshold );
 
@@ -1014,12 +1032,16 @@ public class PentahoAsyncReportExecutorTest {
     final IAsyncReportState state = exec.getReportState( id1, session1 );
     assertNotNull( state );
     assertEquals( AsyncExecutionStatus.SCHEDULED, testListener.getState().getStatus() );
-    final UUID recalculate = exec.recalculate( id1, session1 );
-    assertNotNull( session1.getName() );
-    assertTrue( exec.schedule( recalculate, session1 ) );
-    final IAsyncReportState recalculateState = exec.getReportState( recalculate, session1 );
-    assertNotNull( recalculateState );
-    assertEquals( AsyncExecutionStatus.SCHEDULED, recalculateState.getStatus() );
+    try {
+      final UUID recalculate = exec.recalculate( id1, session1 );
+      assertNotNull( session1.getName() );
+      assertTrue( exec.schedule( recalculate, session1 ) );
+      final IAsyncReportState recalculateState = exec.getReportState( recalculate, session1 );
+      assertNotNull( recalculateState );
+      assertEquals( AsyncExecutionStatus.SCHEDULED, recalculateState.getStatus() );
+    } finally {
+      release.countDown();
+    }
 
   }
 
