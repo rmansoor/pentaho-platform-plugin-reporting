@@ -905,6 +905,9 @@ public class SimpleReportingAction implements IStreamProcessingAction, IStreamin
     return null;
   }
 
+  /** CWBA-1017: the optional scheduled summary (Studio Reporting's); swapped in tests. */
+  ScheduledSummaryHook summary = new ScheduledSummaryHook();
+
   public void execute() throws Exception {
     if ( !_execute() ) {
       throw new Exception( "execution failed for an unspecified reason" );
@@ -989,8 +992,16 @@ public class SimpleReportingAction implements IStreamProcessingAction, IStreamin
           if ( ReportListenerThreadHolder.getRequestId() == null && this.inputs.get( RESERVEDMAPKEY_LINEAGE_ID ) != null && !this.inputs.get( RESERVEDMAPKEY_LINEAGE_ID ).toString().equals( "" ) ) {
             ReportListenerThreadHolder.setRequestId( this.inputs.get( RESERVEDMAPKEY_LINEAGE_ID ).toString() );
           }
-          pageCount = reportOutputHandler.generate( report, acceptedPage, outputStream, getYieldRate() );
-          return pageCount != -1;
+          // CWBA-1017: Studio Reporting may collect the printed totals during this render for a summary in the email
+          summary.before( report, inputs );
+          boolean done = false;
+          try {
+            pageCount = reportOutputHandler.generate( report, acceptedPage, outputStream, getYieldRate() );
+            done = pageCount != -1;
+          } finally {
+            summary.after( inputs, done );
+          }
+          return done;
         } finally {
           reportOutputHandler.close();
         }
