@@ -33,6 +33,11 @@ public class ScheduledSummaryHookTest {
     PentahoSystem.clearObjectFactory();
   }
 
+  /** The hook only passes the report through, so no booted engine is needed. */
+  private static MasterReport report() {
+    return mock( MasterReport.class );
+  }
+
   private static Map<String, Object> scheduled() {
     Map<String, Object> p = new HashMap<>();
     p.put( "lineage-id", "L1" );
@@ -53,7 +58,7 @@ public class ScheduledSummaryHookTest {
 
   @Test
   public void putsStudiosLineInTheEmail() {
-    MasterReport report = new MasterReport();
+    MasterReport report = report();
     Map<String, Object> params = scheduled();
     ScheduledSummaryHook h = hook( studio( Map.of( "run", "R", "skipped", "Summary skipped: x" ), Map.of( "email", "Summary written by the AI assistant: Sales rose." ) ) );
     h.before( report, params );
@@ -69,21 +74,21 @@ public class ScheduledSummaryHookTest {
   public void nothingForARunByHandOrASchedulesNotOptedIn() {
     Map<String, Object> byHand = new HashMap<>();
     ScheduledSummaryHook h = hook( studio( Map.of( "run", "R" ), Map.of( "email", "x" ) ) );
-    h.before( new MasterReport(), byHand );
+    h.before( report(), byHand );
     h.after( byHand, true );
     assertTrue( calls.isEmpty() );
     assertFalse( byHand.containsKey( ScheduledSummaryHook.EMAIL_MESSAGE ) );
 
     Map<String, Object> params = scheduled();
     ScheduledSummaryHook notIn = hook( studio( null, Map.of( "email", "x" ) ) );
-    notIn.before( new MasterReport(), params );
+    notIn.before( report(), params );
     notIn.after( params, true );
     assertEquals( 1, calls.size() );
     assertEquals( "Here is the report.", params.get( ScheduledSummaryHook.EMAIL_MESSAGE ) );
 
     Map<String, Object> none = scheduled();
     ScheduledSummaryHook absent = new ScheduledSummaryHook( () -> null, 1000, 1000 );
-    absent.before( new MasterReport(), none );
+    absent.before( report(), none );
     absent.after( none, true );
     assertEquals( "Here is the report.", none.get( ScheduledSummaryHook.EMAIL_MESSAGE ) );
   }
@@ -97,7 +102,7 @@ public class ScheduledSummaryHookTest {
       }
       return Map.of( "run", "R", "skipped", "Summary skipped: the assistant couldn't answer" );
     } );
-    failing.before( new MasterReport(), params );
+    failing.before( report(), params );
     failing.after( params, true );
     assertEquals( "Here is the report.\n\nSummary skipped: the assistant couldn't answer", params.get( ScheduledSummaryHook.EMAIL_MESSAGE ) );
 
@@ -113,7 +118,7 @@ public class ScheduledSummaryHookTest {
       return Map.of( "run", "R", "skipped", "Summary skipped: late" );
     }, 1000, 100 );
     long t0 = System.currentTimeMillis();
-    late.before( new MasterReport(), slow );
+    late.before( report(), slow );
     late.after( slow, true );
     assertTrue( System.currentTimeMillis() - t0 < 3000 );
     assertEquals( "Here is the report.\n\nSummary skipped: late", slow.get( ScheduledSummaryHook.EMAIL_MESSAGE ) );
@@ -122,7 +127,7 @@ public class ScheduledSummaryHookTest {
     ScheduledSummaryHook lookupFails = new ScheduledSummaryHook( () -> {
       throw new LinkageError( "missing class" );
     }, 1000, 1000 );
-    lookupFails.before( new MasterReport(), broken );
+    lookupFails.before( report(), broken );
     lookupFails.after( broken, true );
     assertEquals( "Here is the report.", broken.get( ScheduledSummaryHook.EMAIL_MESSAGE ) );
   }
