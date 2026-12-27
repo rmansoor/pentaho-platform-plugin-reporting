@@ -54,6 +54,24 @@
   
   <bean id="SimpleReportingComponent" class="org.pentaho.reporting.platform.plugin.SimpleReportingComponent" scope="prototype"/>
 
+  <!-- CWBA-877: beans the server's pentahoObjects.spring.xml defined for the Reporting engine. With the engine moving
+       into this plugin they live here, where their classes are; this plugin's context is registered with PentahoSystem
+       (below), so they are found by the same ids and types as before. The server's own definitions are removed in the
+       same step as the engine leaves WEB-INF/lib; until then both exist and are the same. -->
+  <bean id="ReportCache" class="org.pentaho.reporting.platform.plugin.cache.NullReportCache" scope="singleton"/>
+  <bean id="PentahoNameGenerator" class="org.pentaho.reporting.platform.plugin.repository.TempDirectoryNameGenerator"
+        scope="prototype"/>
+  <bean id="MondrianConnectionProvider"
+        class="org.pentaho.reporting.platform.plugin.connection.PentahoMondrianConnectionProvider" scope="singleton"/>
+  <!-- The Reporting engine's service (interface in helix-plugin-core, CWBA-875). ClassicReportingService is in the
+       server's extensions jar today and moves into this plugin's lib with CWBA-877; defining it here now lets the
+       server drop its own definition in that step without another release of this plugin. Until then both exist;
+       the class is stateless and loads from the web application either way. Needs a server with CWBA-876 (#525). -->
+  <bean id="ReportingService" class="org.pentaho.platform.plugin.action.jfreereport.ClassicReportingService"
+        scope="singleton">
+    <pen:publish as-type="org.pentaho.helix.engines.reporting.ReportingService"/>
+  </bean>
+
   <!-- Register with PentahoSystem -->
   <bean class="org.pentaho.platform.engine.core.system.objfac.spring.ApplicationContextPentahoSystemRegisterer" scope="singleton"/>
 

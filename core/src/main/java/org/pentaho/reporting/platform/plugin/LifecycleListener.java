@@ -19,12 +19,14 @@ import org.pentaho.platform.api.engine.PluginLifecycleException;
 import org.pentaho.platform.api.scheduler2.IReportRowSource;
 import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.platform.engine.core.system.objfac.references.SingletonPentahoObjectReference;
+import org.pentaho.reporting.libraries.base.util.ObjectUtilities;
 
 import java.util.HashMap;
 
 public class LifecycleListener implements IPluginLifecycleListener {
 
   public void init() throws PluginLifecycleException {
+    useThisPluginsClassLoader();
     // load reporting plugin
     final ReportingSystemStartupListener startupListener = new ReportingSystemStartupListener();
     startupListener.startup( null );
@@ -49,6 +51,29 @@ public class LifecycleListener implements IPluginLifecycleListener {
   }
 
   public void unLoaded() throws PluginLifecycleException {
+    stopUsingThisPluginsClassLoader();
+  }
+
+  /**
+   * CWBA-877: the Reporting engine is in this plugin, not in the web application. The shared libraries that stay in the
+   * web application ({@code libbase}, {@code libloader}) find the engine's classes and configuration through
+   * {@link ObjectUtilities}, which otherwise uses the calling thread's context class loader: from the importer, the
+   * scheduler or a report row source that is the web application's, which doesn't see the engine. So they get this
+   * plugin's class loader. Its parent is the web application's, so every other user of those libraries (data-access,
+   * the formula step, chart beans) still finds what it found before. While the engine is still in the web
+   * application this changes nothing that can be seen.
+   */
+  static void useThisPluginsClassLoader() {
+    ObjectUtilities.setClassLoader( LifecycleListener.class.getClassLoader() );
+  }
+
+  /** Undoes {@link #useThisPluginsClassLoader()} when the plugin unloads, unless another loader was set since. */
+  static void stopUsingThisPluginsClassLoader() {
+    synchronized ( ObjectUtilities.class ) {
+      if ( ObjectUtilities.getClassLoader() == LifecycleListener.class.getClassLoader() ) {
+        ObjectUtilities.setClassLoader( null );
+      }
+    }
   }
 
 }
