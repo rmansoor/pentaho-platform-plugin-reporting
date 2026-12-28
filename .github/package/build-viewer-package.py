@@ -14,6 +14,9 @@
 #      does. Each must match exactly once in each bundle, or the build fails: then the stock bundle or the source moved
 #      and the patch must be redone.
 #   3. CHECKS: what the server build checks again (rmansoor/pentaho-platform .github/check-patched-jars.py).
+#   4. ADDED: files the stock package doesn't have, added from the source. Step 1 only replaces what the stock zip holds,
+#      so without this a new file never reached the server: the manifest (CWBA-1116) was missing, and the server
+#      refused Studio Reporting, which requires the runtime's permissions.
 #
 # Usage: build-viewer-package.py <stock zip> <repository root> <output zip>
 import sys
@@ -50,12 +53,16 @@ BUNDLE_PATCHES = (
      'setTimeout(function(){this._csrfPost(e.substring(0,e.indexOf("/api/repos"))+"/plugin/reporting/api/cache/clear",t,"text/text")}.bind(this)'),
 )
 
+# package path -> source file: files the stock package doesn't have
+ADDED = {'reporting/helix-plugin.json': 'assemblies/web/src/main/resources/package-res/helix-plugin.json'}
+
 # (file, text that must be there, text that must not be there)
 CHECKS = (
     [(b, '_csrfPost', 'pentahoGet(e,"confirm=') for b in BUNDLES] +
     [('reporting/reportviewer/reportviewer.js', '_csrfPost', 'pentahoGet(urlSchedule'),
      ('reporting/reportviewer/report.html', None, 'content/pentaho-cdf/'),  # CWBA-835
-     ('reporting/settings.xml', '<max-age>86400</max-age>', None)]           # CWBA-749: one day, not a month
+     ('reporting/settings.xml', '<max-age>86400</max-age>', None),           # CWBA-749: one day, not a month
+     ('reporting/helix-plugin.json', '"id": "reporting"', None)]             # CWBA-1116: the runtime's manifest
 )
 
 
@@ -93,6 +100,18 @@ def main(stock, root, out):
                 if body != z.read(info):
                     changed.append(info.filename)
             files[info.filename] = (info, body)
+    for name, path in ADDED.items():
+        if name in files:
+            sys.exit(f'{name}: the stock package has it now; move it from ADDED')
+        try:
+            body = open(root + '/' + path, 'rb').read()
+        except FileNotFoundError:
+            sys.exit(f'{name}: no source ({path})')
+        # dated like the stock entries, so the result still depends only on the source
+        info = zipfile.ZipInfo(name, date_time=next(iter(files.values()))[0].date_time)
+        info.external_attr = 0o644 << 16
+        files[name] = (info, body)
+        changed.append(name + ' (added)')
     for name, must, must_not in CHECKS:
         text = files[name][1].decode('utf-8')
         if must and must not in text:
