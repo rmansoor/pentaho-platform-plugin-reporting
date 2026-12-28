@@ -54,7 +54,9 @@ BUNDLE_PATCHES = (
 )
 
 # package path -> source file: files the stock package doesn't have
-ADDED = {'reporting/helix-plugin.json': 'assemblies/web/src/main/resources/package-res/helix-plugin.json'}
+ADDED = {'reporting/helix-plugin.json': 'assemblies/web/src/main/resources/package-res/helix-plugin.json',
+         # CWBA-1201: the parameter panel's own stylesheet, in the console's look
+         'reporting/reportviewer/console-look.css': 'core/src/main/javascript/reportviewer/console-look.css'}
 
 # (file, text that must be there, text that must not be there)
 CHECKS = (
@@ -62,7 +64,9 @@ CHECKS = (
     [('reporting/reportviewer/reportviewer.js', '_csrfPost', 'pentahoGet(urlSchedule'),
      ('reporting/reportviewer/report.html', None, 'content/pentaho-cdf/'),  # CWBA-835
      ('reporting/settings.xml', '<max-age>86400</max-age>', None),           # CWBA-749: one day, not a month
-     ('reporting/helix-plugin.json', '"id": "reporting"', None)]             # CWBA-1116: the runtime's manifest
+     ('reporting/helix-plugin.json', '"id": "reporting"', None),             # CWBA-1116: the runtime's manifest
+     ('reporting/reportviewer/report.html', 'reportviewer/console-look.css', None),  # CWBA-1201: the panel's look
+     ('reporting/reportviewer/console-look.css', '--cw-accent', None)]
 )
 
 

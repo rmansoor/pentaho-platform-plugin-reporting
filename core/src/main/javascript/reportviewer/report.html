@@ -24,6 +24,15 @@
   <link rel="stylesheet" href="../../../content/common-ui/resources/web/prompting/pentaho-prompting.css" type="text/css" />
   <link rel="stylesheet" href="../../../content/common-ui/resources/web/dojo/pentaho/common/RowLimitControl.css" type="text/css"/>
   <link rel="stylesheet" href="../../../content/reporting/reportviewer/reportviewer.css" type="text/css" />
+  <!-- CWBA-1201: the console's look for the parameter panel; last, so it wins over the older styles -->
+  <link rel="stylesheet" href="../../../content/reporting/reportviewer/console-look.css" type="text/css" />
+  <script type="text/javascript">
+    // in the console's frame, follow its light or dark choice (the stylesheet follows the system setting otherwise)
+    try {
+      var consoleTheme = window.parent !== window && window.parent.document.documentElement.getAttribute("data-theme");
+      if (consoleTheme) { document.documentElement.setAttribute("data-theme", consoleTheme); }
+    } catch (ignored) { /* another origin: keep the system setting */ }
+  </script>
 
   <script type="text/javascript">
 
