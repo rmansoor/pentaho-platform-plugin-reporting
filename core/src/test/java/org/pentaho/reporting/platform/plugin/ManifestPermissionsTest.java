@@ -40,6 +40,14 @@ public class ManifestPermissionsTest {
   }
 
   @Test
+  public void bothKeepTheAccessPeopleHadToReports() throws Exception {
+    // reports were usable before these permissions existed: on an upgrade, the roles that could use content get them
+    for ( JsonNode p : manifest().path( "permissions" ) ) {
+      assertTrue( p.path( "id" ).asText(), p.path( "keepAccess" ).asBoolean( false ) );
+    }
+  }
+
+  @Test
   public void reportsNeedUseAndEditingNeedsDesign() throws Exception {
     JsonNode prpt = manifest().path( "provides" ).path( "contentTypes" ).get( 0 );
     assertEquals( "prpt", prpt.path( "id" ).asText() );

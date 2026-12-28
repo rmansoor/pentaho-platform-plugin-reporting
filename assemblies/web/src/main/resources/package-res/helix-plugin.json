@@ -50,7 +50,8 @@
       },
       "defaultRoles": [
         "Report Author"
-      ]
+      ],
+      "keepAccess": true
     },
     {
       "id": "reporting.design",
@@ -70,7 +71,8 @@
       },
       "defaultRoles": [
         "Report Author"
-      ]
+      ],
+      "keepAccess": true
     }
   ]
 }
