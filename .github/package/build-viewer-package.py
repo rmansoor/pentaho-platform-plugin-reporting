@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 CrossWalk Data
+# SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary
 # Builds the reporting plugin's web package, classic-core-platform-plugin-package.zip: the folder the Pentaho Server
 # ships as pentaho-solutions/system/reporting (CWBA-749, CWBA-835).
 #
