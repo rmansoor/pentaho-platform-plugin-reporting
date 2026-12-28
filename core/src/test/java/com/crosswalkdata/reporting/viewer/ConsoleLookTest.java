@@ -54,6 +54,42 @@ public class ConsoleLookTest {
   }
 
   @Test
+  public void aToggleButtonIsOnePillNotAPillInAPill() throws Exception {
+    // the prompt wraps each <button> in a div.pentaho-toggle-button: the div is styled, the button inside stays bare
+    String css = read( "console-look.css" );
+    String inner = rule( css, "div.prompt-panel div.pentaho-toggle-button > button" );
+    assertTrue( inner, inner.contains( "background: transparent;" ) );
+    assertTrue( inner, inner.contains( "border: 0;" ) );
+    assertTrue( rule( css, "div.prompt-panel div.pentaho-toggle-button-down" ).contains( "background: var(--cw-accent);" ) );
+  }
+
+  @Test
+  public void theToolbarBoxesTakeBothThemeColors() throws Exception {
+    // a white box under light text was unreadable in the dark theme
+    String box = rule( css(), "#toolbar #row-limit-restrictions .dijitButtonContents" );
+    assertTrue( box, box.contains( "color: var(--cw-fg);" ) );
+    assertTrue( box, box.contains( "background: var(--cw-surface);" ) );
+    assertTrue( rule( css(), "#toolbar .dijitTextBox input" ).contains( "color: var(--cw-fg);" ) );
+  }
+
+  private static String css() throws Exception {
+    return read( "console-look.css" );
+  }
+
+  /** The declarations of the rule whose selector list includes {@code selector}. */
+  private static String rule( String css, String selector ) {
+    Matcher m = Pattern.compile( "([^{}]*)\\{([^}]*)\\}" ).matcher( css );
+    while ( m.find() ) {
+      for ( String s : m.group( 1 ).replaceAll( "(?s)/\\*.*?\\*/", "" ).split( "," ) ) {
+        if ( s.trim().equals( selector ) ) {
+          return m.group( 2 );
+        }
+      }
+    }
+    throw new AssertionError( "no rule for " + selector );
+  }
+
+  @Test
   public void itsOwnNamesCarryNoOldBrand() throws Exception {
     // the prompt's class names (.pentaho-toggle-button and the like) come with its markup; everything else is ours
     String own = read( "console-look.css" ).replaceAll( "\\.pentaho-[a-z-]+", "" ).toLowerCase( Locale.ROOT );
