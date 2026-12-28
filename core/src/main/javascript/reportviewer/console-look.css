@@ -1,0 +1,272 @@
+/* Copyright (c) 2026 CrossWalk Data. All rights reserved. */
+/*
+ * CWBA-1201: the report parameter panel in the console's look, in the console's schedule panel and in the report
+ * viewer. It replaces the old theme, which no longer loads in this page; the colors, font, radii and focus ring are
+ * the console's design tokens (helix-console packages/ui/src/theme.css), copied here because this page is served by
+ * the reporting plugin and can't read the console's stylesheet.
+ *
+ * The selectors name the prompt panel's own markup (its class names come with the prompting library); this file adds
+ * no names of its own beyond the --cw-* properties. Labels and buttons size to their text, so longer languages
+ * (German) wrap instead of overflowing.
+ */
+
+:root {
+  --cw-bg: #f7f8fc;
+  --cw-surface: #ffffff;
+  --cw-fg: #1a1d3a;
+  --cw-fg-soft: #3d415c;
+  --cw-fg-muted: #5b6079;
+  --cw-border: #e1e4ef;
+  --cw-border-strong: #d2d7ea;
+  --cw-accent: #3451d1;
+  --cw-accent-hover: #2639a3;
+  --cw-accent-soft: #e8ecff;
+  --cw-accent-ink: #ffffff;
+  --cw-focus: #3451d1;
+  --cw-danger-bg: #fdeae3;
+  --cw-danger-fg: #a63a1b;
+  --cw-radius: 10px;
+  --cw-font: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+
+/* dark: as the console, by the system setting unless the console's own choice says otherwise (copied by report.html) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --cw-bg: #0f1230;
+    --cw-surface: #171b3d;
+    --cw-fg: #e6e8f7;
+    --cw-fg-soft: #c9cde8;
+    --cw-fg-muted: #a3a9cc;
+    --cw-border: #2a2f5c;
+    --cw-border-strong: #3a4072;
+    --cw-accent: #7c93ff;
+    --cw-accent-hover: #9aadff;
+    --cw-accent-soft: #252c63;
+    --cw-accent-ink: #0f1230;
+    --cw-focus: #9aadff;
+    --cw-danger-bg: #44201a;
+    --cw-danger-fg: #f3a58c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --cw-bg: #0f1230;
+  --cw-surface: #171b3d;
+  --cw-fg: #e6e8f7;
+  --cw-fg-soft: #c9cde8;
+  --cw-fg-muted: #a3a9cc;
+  --cw-border: #2a2f5c;
+  --cw-border-strong: #3a4072;
+  --cw-accent: #7c93ff;
+  --cw-accent-hover: #9aadff;
+  --cw-accent-soft: #252c63;
+  --cw-accent-ink: #0f1230;
+  --cw-focus: #9aadff;
+  --cw-danger-bg: #44201a;
+  --cw-danger-fg: #f3a58c;
+  color-scheme: dark;
+}
+
+body,
+#reportControlPanel,
+div.prompt-panel,
+div.submit-panel {
+  font-family: var(--cw-font);
+  font-size: 14px;
+  color: var(--cw-fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: var(--cw-bg);
+}
+
+/* the panel: a plain card, no grey box */
+#reportControlPanel,
+.nonMobile.styled #reportControlPanel,
+.topViewer.leafViewer #reportControlPanel {
+  background: var(--cw-surface);
+  background-image: none;
+  border: 1px solid var(--cw-border);
+  border-radius: var(--cw-radius);
+  box-shadow: none;
+}
+
+div.prompt-panel div.parameter,
+div.prompt-panel div.parameter-wrapper,
+.topViewer.leafViewer div.prompt-panel div.parameter,
+.topViewer.leafViewer div.prompt-panel div.parameter-wrapper {
+  background: transparent;
+  border: 0;
+  min-width: 0;
+}
+
+div.prompt-panel div.parameter {
+  margin-bottom: 14px;
+}
+
+div.prompt-panel div.parameter-label,
+div.prompt-panel div.parameter-label.parameter-label {
+  font-family: var(--cw-font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cw-fg-soft);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+
+div.prompt-panel div.parameter.error div.parameter-label {
+  color: var(--cw-danger-fg);
+}
+
+/* inputs and lists */
+div.prompt-panel input[type="text"],
+div.prompt-panel input[type="password"],
+div.prompt-panel input:not([type]),
+div.prompt-panel textarea,
+div.prompt-panel select,
+#reportControlPanel select {
+  font-family: var(--cw-font);
+  font-size: 14px;
+  color: var(--cw-fg);
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border-strong);
+  border-radius: var(--cw-radius);
+  padding: 6px 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+div.prompt-panel select[multiple],
+#reportControlPanel select[multiple] {
+  padding: 4px;
+}
+
+div.prompt-panel input:focus-visible,
+div.prompt-panel textarea:focus-visible,
+div.prompt-panel select:focus-visible,
+div.prompt-panel button:focus-visible,
+div.submit-panel button:focus-visible,
+div.submit-panel input:focus-visible {
+  outline: 2px solid var(--cw-focus);
+  outline-offset: 2px;
+}
+
+div.prompt-panel div.parameter.error input,
+div.prompt-panel div.parameter.error select {
+  border-color: var(--cw-danger-fg);
+  background: var(--cw-danger-bg);
+}
+
+div.prompt-panel input[type="checkbox"],
+div.prompt-panel input[type="radio"],
+div.submit-panel input[type="checkbox"] {
+  accent-color: var(--cw-accent);
+}
+
+/* toggle buttons (single and multiple choice shown as buttons) */
+div.prompt-panel .pentaho-toggle-button-container,
+.topViewer.leafViewer div.prompt-panel .pentaho-toggle-button-container,
+.topViewer.leafViewer div.prompt-panel .pentaho-toggle-button-container > div {
+  background: transparent;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+div.prompt-panel .pentaho-toggle-button-horizontal,
+div.prompt-panel .pentaho-toggle-button-vertical,
+.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal,
+.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal button {
+  font-family: var(--cw-font);
+  font-size: 13px;
+  color: var(--cw-fg);
+  background: var(--cw-surface);
+  background-image: none;
+  border: 1px solid var(--cw-border-strong);
+  border-radius: var(--cw-radius);
+  padding: 5px 12px;
+  width: auto;
+  min-width: 0;
+  white-space: normal;
+  text-shadow: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+div.prompt-panel .pentaho-toggle-button-horizontal:hover,
+div.prompt-panel .pentaho-toggle-button-vertical:hover,
+.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal.pentaho-toggle-button-up:hover {
+  border-color: var(--cw-accent);
+  background: var(--cw-accent-soft);
+}
+
+div.prompt-panel .pentaho-toggle-button-down,
+.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal.pentaho-toggle-button-down {
+  color: var(--cw-accent-ink);
+  background: var(--cw-accent);
+  border-color: var(--cw-accent);
+}
+
+/* the submit row: View report and Auto-submit */
+div.submit-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+div.submit-panel button,
+div.submit-panel button.pentaho-button {
+  font-family: var(--cw-font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cw-accent-ink);
+  background: var(--cw-accent);
+  background-image: none;
+  border: 1px solid var(--cw-accent);
+  border-radius: var(--cw-radius);
+  padding: 7px 16px;
+  width: auto;
+  min-width: 0;
+  white-space: normal;
+  text-shadow: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+div.submit-panel button:hover,
+div.submit-panel button.pentaho-button:hover {
+  background: var(--cw-accent-hover);
+  border-color: var(--cw-accent-hover);
+}
+
+div.submit-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+div.submit-panel label.auto-complete-checkbox {
+  font-family: var(--cw-font);
+  color: var(--cw-fg-soft);
+  white-space: normal;
+}
+
+/* the autocomplete list some prompts open */
+.ui-autocomplete.ui-menu {
+  font-family: var(--cw-font);
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border-strong);
+  border-radius: var(--cw-radius);
+}
+.ui-menu .ui-menu-item a {
+  color: var(--cw-fg);
+}
+.ui-menu .ui-menu-item a.ui-state-active {
+  color: var(--cw-fg);
+  background: var(--cw-accent-soft);
+  border-color: transparent;
+}
