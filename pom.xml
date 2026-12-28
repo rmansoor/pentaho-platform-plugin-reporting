@@ -194,6 +194,19 @@
         </exclusions>
       </dependency>
       <dependency>
+        <!-- the Reporting engine's server classes (CWBA-877): at run time in system/reporting/lib, so provided -->
+        <groupId>pentaho</groupId>
+        <artifactId>pentaho-platform-reporting-runtime</artifactId>
+        <version>${platform.version}</version>
+        <scope>provided</scope>
+        <exclusions>
+          <exclusion>
+            <groupId>*</groupId>
+            <artifactId>*</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
         <groupId>pentaho</groupId>
         <artifactId>pentaho-platform-extensions</artifactId>
         <version>${platform.version}</version>
