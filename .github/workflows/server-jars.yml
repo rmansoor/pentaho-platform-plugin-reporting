@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 CrossWalk Data
+# SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary
 name: server-jars
 
 # Builds and tests the reporting plugin jar the Pentaho Server ships, classic-core-platform-plugin (CWBA-688; the same
