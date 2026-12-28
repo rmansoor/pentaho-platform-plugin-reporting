@@ -1,0 +1,78 @@
+{
+  "manifestVersion": 1,
+  "id": "reporting",
+  "name": "Reporting",
+  "version": "11.1.0",
+  "vendor": "Helix",
+  "description": "Runs and shows Pentaho reports (.prpt) on the server.",
+  "kind": "server",
+  "license": "none",
+  "requires": {
+    "helix": ">=1.0.0 <2.0.0",
+    "java": 17
+  },
+  "provides": {
+    "contentTypes": [
+      {
+        "id": "prpt",
+        "guards": {
+          "view": "reporting.use",
+          "run": "reporting.use",
+          "edit": "reporting.design"
+        }
+      }
+    ],
+    "restPaths": [
+      {
+        "path": "/plugin/reporting/api",
+        "guards": {
+          "view": "reporting.use"
+        }
+      }
+    ]
+  },
+  "permissions": [
+    {
+      "id": "reporting.use",
+      "name": "Use reports",
+      "description": "See, open and run reports, export them and schedule them.",
+      "labels": {
+        "de": "Berichte verwenden",
+        "es": "Usar informes",
+        "fr": "Utiliser les rapports",
+        "zh-CN": "使用报表"
+      },
+      "descriptions": {
+        "de": "Berichte sehen, öffnen und ausführen, exportieren und planen.",
+        "es": "Ver, abrir y ejecutar informes, exportarlos y programarlos.",
+        "fr": "Voir, ouvrir et exécuter les rapports, les exporter et les planifier.",
+        "zh-CN": "查看、打开和运行报表，导出报表并安排计划。"
+      },
+      "defaultRoles": [
+        "Report Author"
+      ],
+      "keepAccess": true
+    },
+    {
+      "id": "reporting.design",
+      "name": "Design reports",
+      "description": "Create, edit, save and publish reports.",
+      "labels": {
+        "de": "Berichte entwerfen",
+        "es": "Diseñar informes",
+        "fr": "Concevoir des rapports",
+        "zh-CN": "设计报表"
+      },
+      "descriptions": {
+        "de": "Berichte erstellen, bearbeiten, speichern und veröffentlichen.",
+        "es": "Crear, editar, guardar y publicar informes.",
+        "fr": "Créer, modifier, enregistrer et publier des rapports.",
+        "zh-CN": "创建、编辑、保存和发布报表。"
+      },
+      "defaultRoles": [
+        "Report Author"
+      ],
+      "keepAccess": true
+    }
+  ]
+}
