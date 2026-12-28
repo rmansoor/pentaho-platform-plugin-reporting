@@ -166,8 +166,10 @@ div.submit-panel input[type="checkbox"] {
   accent-color: var(--cw-accent);
 }
 
-/* toggle buttons (single and multiple choice shown as buttons) */
+/* toggle buttons (single and multiple choice shown as buttons): the prompt wraps each <button> in a
+   div.pentaho-toggle-button, -down when chosen and -up otherwise; the div is the pill, the button inside is bare */
 div.prompt-panel .pentaho-toggle-button-container,
+div.prompt-panel .pentaho-toggle-button-container > div,
 .topViewer.leafViewer div.prompt-panel .pentaho-toggle-button-container,
 .topViewer.leafViewer div.prompt-panel .pentaho-toggle-button-container > div {
   background: transparent;
@@ -177,16 +179,28 @@ div.prompt-panel .pentaho-toggle-button-container,
   gap: 6px;
 }
 
-div.prompt-panel .pentaho-toggle-button-horizontal,
-div.prompt-panel .pentaho-toggle-button-vertical,
-.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal,
-.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal button {
-  font-family: var(--cw-font);
-  font-size: 13px;
+div.prompt-panel div.pentaho-toggle-button,
+.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal {
   color: var(--cw-fg);
   background: var(--cw-surface);
   background-image: none;
   border: 1px solid var(--cw-border-strong);
+  border-radius: var(--cw-radius);
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+div.prompt-panel div.pentaho-toggle-button > button,
+.topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal button {
+  font-family: var(--cw-font);
+  font-size: 13px;
+  color: inherit;
+  background: transparent;
+  background-image: none;
+  border: 0;
   border-radius: var(--cw-radius);
   padding: 5px 12px;
   width: auto;
@@ -197,14 +211,13 @@ div.prompt-panel .pentaho-toggle-button-vertical,
   cursor: pointer;
 }
 
-div.prompt-panel .pentaho-toggle-button-horizontal:hover,
-div.prompt-panel .pentaho-toggle-button-vertical:hover,
+div.prompt-panel div.pentaho-toggle-button-up:hover,
 .topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal.pentaho-toggle-button-up:hover {
   border-color: var(--cw-accent);
   background: var(--cw-accent-soft);
 }
 
-div.prompt-panel .pentaho-toggle-button-down,
+div.prompt-panel div.pentaho-toggle-button-down,
 .topViewer.leafViewer .pentaho-toggle-button-container .pentaho-toggle-button-horizontal.pentaho-toggle-button-down {
   color: var(--cw-accent-ink);
   background: var(--cw-accent);
@@ -269,4 +282,22 @@ div.submit-panel label.auto-complete-checkbox {
   color: var(--cw-fg);
   background: var(--cw-accent-soft);
   border-color: transparent;
+}
+
+/* the toolbar's text boxes and the row-limit list (page number, row limit): the theme's box and text colors together, so neither
+   is left white on white in the dark theme */
+#toolbar .dijitTextBox,
+#toolbar .dijitComboBox,
+#toolbar #row-limit-restrictions,
+#toolbar #row-limit-restrictions .dijitButtonContents {
+  color: var(--cw-fg);
+  background: var(--cw-surface);
+  background-image: none;
+  border-color: var(--cw-border-strong);
+}
+
+#toolbar .dijitTextBox input,
+#toolbar .dijitComboBox input {
+  color: var(--cw-fg);
+  background: transparent;
 }
