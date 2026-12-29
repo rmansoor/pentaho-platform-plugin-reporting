@@ -1477,12 +1477,20 @@ define([ 'common-ui/util/util', "common-ui/util/xss", 'common-ui/util/timeutil',
         };
       },
 
+      /** Text as HTML element content or attribute value: & < > " ' escaped; null and undefined as empty. */
+      _escapeHtml: function (text) {
+        return text == null ? '' : String(text).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      },
+
       _getSuccessSchedulingDlg: function () {
 
         var me = this;
         var successDlg = registry.byId('successScheduleScreen');
         successDlg.setTitle(_Messages.getString('SuccessScheduleTitle'));
-        successDlg.setText(_Messages.getString('SuccessScheduleText', '<b><i>' + me._locationOutputPath +'</i></b>'));
+        // the folder is text (a home folder carries the user's name), so escaped before it goes into the message
+        successDlg.setText(_Messages.getString('SuccessScheduleText', '<b><i>' + me._escapeHtml(me._locationOutputPath) +'</i></b>'));
         successDlg.setOkBtnText(_Messages.getString('OK'));
 
         var successScheduleDialogCallbacks = [

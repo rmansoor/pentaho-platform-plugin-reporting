@@ -60,6 +60,30 @@ define(["reportviewer/reportviewer", "reportviewer/reportviewer-logging", "repor
         reportViewer = new ReportViewer(reportPrompt);
       });
 
+      describe("text in HTML messages", function() {
+        it("escapes text for HTML", function() {
+          expect(reportViewer._escapeHtml("/home/<b>o'x</b> & \"y\"")).toBe("/home/&lt;b&gt;o&#39;x&lt;/b&gt; &amp; &quot;y&quot;");
+          expect(reportViewer._escapeHtml(null)).toBe("");
+          expect(reportViewer._escapeHtml(undefined)).toBe("");
+          expect(reportViewer._escapeHtml("/home/suzy")).toBe("/home/suzy");
+        });
+
+        it("puts the output folder into the scheduled message as text", function() {
+          var successDlg = jasmine.createSpyObj("successScheduleScreen",
+            ["setTitle", "setText", "setOkBtnText", "callbacks", "show", "hide"]);
+          successDlg.id = "successScheduleScreen";
+          registryMock.mock(successDlg);
+          try {
+            reportViewer._locationOutputPath = "/home/<b>x</b>";
+            reportViewer._getSuccessSchedulingDlg();
+            var html = successDlg.setText.calls.mostRecent().args[0];
+            expect(html).not.toContain("<b>x</b>");
+          } finally {
+            registryMock.unMock("successScheduleScreen");
+          }
+        });
+      });
+
       describe("state properties", function() {
         beforeEach(function() {
           window.inSchedulerDialog = true;
