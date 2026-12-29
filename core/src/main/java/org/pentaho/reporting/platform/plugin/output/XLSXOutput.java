@@ -16,7 +16,6 @@ package org.pentaho.reporting.platform.plugin.output;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.reporting.engine.classic.core.MasterReport;
 import org.pentaho.reporting.engine.classic.core.ReportProcessingException;
 import org.pentaho.reporting.engine.classic.core.event.async.IAsyncReportListener;
@@ -127,7 +126,7 @@ public class XLSXOutput implements ReportOutputHandler {
   }
 
   public int getPropertyValue( String propName, String def ) {
-    String limit = PentahoSystem.getSystemSetting( "pentaho-interactive-reporting/settings.xml", propName, def );
+    String limit = com.crosswalkdata.reporting.platform.InteractiveReportingSettings.get( propName, def ); // CWBA-1132
     try {
       return Integer.parseInt( limit );
     } catch ( NumberFormatException e ) {
