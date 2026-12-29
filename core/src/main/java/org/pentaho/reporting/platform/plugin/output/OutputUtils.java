@@ -14,7 +14,6 @@ package org.pentaho.reporting.platform.plugin.output;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.reporting.engine.classic.core.MasterReport;
 
 public final class OutputUtils {
@@ -32,7 +31,7 @@ public final class OutputUtils {
     if ( reportLimit > 0 ) {
       return reportLimit;
     } else {
-      String exportQueryLimit = PentahoSystem.getSystemSetting( "pentaho-interactive-reporting/settings.xml", "export-query-limit", "-1" );
+      String exportQueryLimit = com.crosswalkdata.reporting.platform.InteractiveReportingSettings.get( "export-query-limit", "-1" ); // CWBA-1132
 
       int settingsLimit = -1;
       try {
