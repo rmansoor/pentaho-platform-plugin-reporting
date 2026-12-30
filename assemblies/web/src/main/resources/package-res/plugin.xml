@@ -13,6 +13,12 @@
 
 <plugin title="Pentaho Reporting Plugin" name="reporting">
 
+   <!-- CWBA-1089: the Analysis and Pipelines runtime plugins (reserved ids), used when installed: reports with an
+        analysis-model or pipeline data source need their classes. Without them, this plugin loads and runs every other
+        report. -->
+   <requires-plugin id="analysis" optional="true"/>
+   <requires-plugin id="pipelines" optional="true"/>
+
    <lifecycle-listener class="org.pentaho.reporting.platform.plugin.LifecycleListener"/>
 
    <static-paths>
